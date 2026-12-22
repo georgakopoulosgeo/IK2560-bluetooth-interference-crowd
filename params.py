@@ -9,7 +9,8 @@ SIR_THRESHOLD_DB = 11.0   # [dB]  packet lost if SIR below this (Bluetooth spec,
 BER_LIMIT = 1e-3          # [-]   a link "works" if its mean BER is below this
 
 # Derived values (computed, not chosen)
-PACKET_SLOTS = TAU_P / T_SLOT                    # 4.6 slots: packet length in slot units
+PACKET_SLOTS = TAU_P / T_SLOT                    
+# 4.6 slots: packet length in slot units
 LOADING_FACTOR = PACKET_RATE * FRAME_SLOTS * T_SLOT
 # L_I = 69 * 6 * 625 us = 0.26: chance that a link sends in a given frame
 # (Howitt's loading factor)
