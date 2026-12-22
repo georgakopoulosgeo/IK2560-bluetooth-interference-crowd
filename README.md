@@ -16,7 +16,7 @@ crowd density, and the highest density at which 95 % of links keep BER below 10�
 ├── params.py          all parameters, with their sources
 ├── crowd.py           placing people (scenario A), walking to the exit (scenario B), local density
 ├── propagation.py     path loss + body loss → loss matrix, BER formula
-├── simulation.py      slot simulation: DH5 packets, hopping, slot offsets, loading factor → BER per link
+├── simulation.py      slot simulation: 2-DH5 EDR packets, hopping, slot offsets, q → BER per link
 ├── scenario_a.py      static crowd, densities 0.05–6 persons/m², 20 seeds
 ├── scenario_b.py      1000 people leave a 50 × 20 m platform through a 10 m exit
 ├── validation.py      Howitt collision check, crowded vs uncrowded (Humaid)
@@ -24,6 +24,8 @@ crowd density, and the highest density at which 95 % of links keep BER below 10�
 ├── results/           saved runs
 └── figures/           figures for the report
 ```
+
+Traffic uses five-slot 2-DH5 EDR packets followed by one response slot. Assuming one packet-start opportunity per six-slot frame, the simulation parameter is q = 69 / (1600 / 6) ≈ 0.26. q is a model setting, not a Bluetooth protocol parameter; its value depends on defining one opportunity as a six-slot frame.
 
 ## Pipeline
 
