@@ -69,27 +69,27 @@ def simulate_slots(PL, n_slots, measured, rng):
         if victims.size == 0:
             continue
         # Note where and when each victim packet is
-        victim_start = k * p.FRAME_SLOTS + offset[victims]
-        victim_ch = channel[k, victims]
+        start_time = k * p.FRAME_SLOTS + offset[victims]
+        channel_position = channel[k, victims]
 
         # Possible interferers: every packet sent in frames k-1, k, k+1
-        cand_link, cand_start, cand_ch = [], [], []
+        cand_link, cand_start_time, cand_channel_position = [], [], []
         for kk in (k - 1, k, k + 1):
             if 0 <= kk < n_frames:
                 links = np.where(sends[kk])[0]
                 cand_link.append(links)
-                cand_start.append(kk * p.FRAME_SLOTS + offset[links])
-                cand_ch.append(channel[kk, links])
+                cand_start_time.append(kk * p.FRAME_SLOTS + offset[links])
+                cand_channel_position.append(channel[kk, links])
         cand_link = np.concatenate(cand_link)
-        cand_start = np.concatenate(cand_start)
-        cand_ch = np.concatenate(cand_ch)
+        cand_start_time = np.concatenate(cand_start_time)
+        cand_channel_position = np.concatenate(cand_channel_position)
 
         # Table (victims x candidates): does this candidate disturb this victim?
         # A. same channel (same frequency)
         # B. overlapping in time
         # C. not the victim's own packet
-        same_channel = victim_ch[:, None] == cand_ch[None, :]
-        overlap = np.abs(victim_start[:, None] - cand_start[None, :]) < p.PACKET_SLOTS
+        same_channel = channel_position[:, None] == cand_channel_position[None, :]
+        overlap = np.abs(start_time[:, None] - cand_start_time[None, :]) < p.PACKET_SLOTS
         not_self = victims[:, None] != cand_link[None, :]
         hits = same_channel & overlap & not_self
 
