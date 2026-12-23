@@ -30,6 +30,22 @@ def ber_fsk(sir):
     return 0.5 * np.exp(-sir / 2.0)
 
 
+def run_seed(setting, run):
+    """
+    Seed of one Monte Carlo run.
+
+    setting : index of the setting, e.g. the density index in scenario A (0..7)
+    run     : repetition number (0 .. N_SEEDS-1)
+
+    Every (setting, run) pair gets its own fixed seed, so all runs differ from
+    each other but each one can be repeated exactly. Use it like this, once per run:
+        seed = run_seed(d, r)
+        rng = np.random.default_rng(seed)   # use this rng for placement AND simulate_slots
+        ... save `seed` together with the results
+    """
+    return p.BASE_SEED + 1000 * setting + run
+
+
 def simulate_slots(PL, n_slots, measured, rng):
     """
     Simulate n_slots of traffic for people standing still.
@@ -117,7 +133,8 @@ def simulate_slots(PL, n_slots, measured, rng):
 # collision. The PER must match Howitt's formula
 #   1 - (1 - lambda * 2 * tau_p / 79) ** (N - 1)
 if __name__ == "__main__":
-    rng = np.random.default_rng(1)
+    seed = run_seed(0, 0)
+    rng = np.random.default_rng(seed)
     N = 50
     PL = np.full((N, N), p.PL0_DB)              # strangers at 1 m: 40 dB
     np.fill_diagonal(PL, p.OWN_LINK_LOSS_DB)    # own link: 55 dB -> any hit is a loss
@@ -130,3 +147,7 @@ if __name__ == "__main__":
     print(f"Loading factor L_I       = {p.LOADING_FACTOR:.3f}")
     print(f"Simulated PER (N = {N})  = {np.nanmean(per):.3f}")
     print(f"Howitt's formula         = {howitt:.3f}")
+
+    # Reproducibility check: the same seed must give exactly the same result
+    ber2, per2 = simulate_slots(PL, p.N_SLOTS, measured, np.random.default_rng(seed))
+    print(f"Seed {seed} repeated, same result: {np.array_equal(per, per2)}")
