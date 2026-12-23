@@ -47,6 +47,6 @@ plots.py        BER vs crowd density
 pip install -r requirements.txt
 python validation.py     # check the model first
 python scenario_a.py     # density sweep → results/
-python scenario_b.py     # platform exit → results/
+python scenario_b.py --repulsion-strength 0.5  # provisional example; tune this value
 python plots.py          # figures → figures/
 ```

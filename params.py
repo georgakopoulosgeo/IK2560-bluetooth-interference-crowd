@@ -28,7 +28,7 @@ OWN_LINK_LOSS_DB = 55.0   # [dB]  own phone -> own earbuds, around the user's bo
 # Scenarios and Monte Carlo
 N_PEOPLE = 1000
 DENSITIES = [0.05, 0.1, 0.2, 0.5, 1, 2, 4, 6]   # [persons/m^2] scenario A
-MIN_SPACING = 0.35        # [m]   scenario A: no two people closer than this
+MIN_SPACING = 0.4         # [m]   scenario A: twice BODY_RADIUS; report
 N_SEEDS = 20              # Monte Carlo repetitions per setting
 BASE_SEED = 2560          # all random seeds are derived from this number (see run_seed in simulation.py)
 # Same seed -> same random draws -> exactly the same result. Every result file
