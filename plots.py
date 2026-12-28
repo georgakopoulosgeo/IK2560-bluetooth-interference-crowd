@@ -156,18 +156,113 @@ def fig4_ber_cdf(densities=(0.05, 0.2, 1, 6)):
 def fig5_b_ber_vs_local_density():
     """BER of people in the moving crowd (scenario_b.npz: ber) vs their local_density,
     drawn over the scenario A mean-BER curve (scenario_a.npz)."""
-    raise NotImplementedError("figure 5: to be written by Paolo")
+    moving = np.load(RESULTS / "scenario_b.npz")
+    static = np.load(RESULTS / "scenario_a.npz")
+
+    fig, ax = plt.subplots(figsize=(6.4, 4.2))
+
+    # Scenario A: mean across seeds, with a 95 % confidence interval.
+    mean, ci = mean_ci(static["mean_ber"])
+    ax.plot(static["densities"], mean, color=COLORS[0], marker="o", markersize=4,
+            label="Scenario A: mean BER")
+    ax.fill_between(static["densities"], mean - ci, mean + ci, color=COLORS[0], alpha=0.18,
+                    linewidth=0, label="Scenario A: 95 % CI")
+
+    # Scenario B has one observation per active person per 0.1 s. Bin those
+    # observations by local density to make the single-run data readable.
+    density = moving["local_density"].ravel()
+    ber = moving["ber"].ravel()
+    valid = np.isfinite(density) & np.isfinite(ber)
+    if not np.any(valid):
+        raise ValueError("scenario_b.npz contains no finite BER and density samples")
+    bin_width = 0.25
+    upper = max(bin_width, np.ceil(np.max(density[valid]) / bin_width) * bin_width)
+    edges = np.arange(0.0, upper + bin_width * 1.01, bin_width)
+    centres, means, p95s = [], [], []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        in_bin = valid & (density >= lo) & (density < hi)
+        if np.any(in_bin):
+            centres.append((lo + hi) / 2)
+            means.append(np.mean(ber[in_bin]))
+            p95s.append(np.percentile(ber[in_bin], 95))
+    ax.plot(centres, means, color=COLORS[1], marker="o", markersize=4,
+            label="Scenario B: mean BER (0.25 persons/m² bins)")
+    ax.plot(centres, p95s, color=COLORS[1], linestyle="--",
+            label="Scenario B: 95th percentile")
+    ber_limit_line(ax)
+    ax.set_xlabel("Local crowd density [persons/m²]")
+    ax.set_ylabel("BER per link [bit errors / bit]")
+    ax.set_ylim(bottom=0)
+    ax.set_title("Scenario B: BER vs local density")
+    ax.legend(fontsize=8)
+    return fig
 
 
 def fig6_b_ber_over_time():
     """Mean and 95th-percentile BER and the number of people still on the platform
     (active) vs time (times_s). Two panels, one y-axis each."""
-    raise NotImplementedError("figure 6: to be written by Paolo")
+    r = np.load(RESULTS / "scenario_b.npz")
+    times = r["times_s"]
+    ber = r["ber"]
+    mean = np.full(times.size, np.nan)
+    p95 = np.full(times.size, np.nan)
+    for i, row in enumerate(ber):
+        samples = row[np.isfinite(row)]
+        if samples.size:
+            mean[i] = np.mean(samples)
+            p95[i] = np.percentile(samples, 95)
+
+    fig, (ax_ber, ax_people) = plt.subplots(2, 1, figsize=(6.4, 6.0), sharex=True)
+    ax_ber.plot(times, mean, color=COLORS[0], label="Mean BER")
+    ax_ber.plot(times, p95, color=COLORS[1], linestyle="--", label="95th-percentile BER")
+    ber_limit_line(ax_ber)
+    ax_ber.set_ylabel("BER per link")
+    ax_ber.set_ylim(bottom=0)
+    ax_ber.set_title("Scenario B: link quality and evacuation over time")
+    ax_ber.legend(fontsize=8)
+
+    people_left = np.sum(r["active"], axis=1)
+    ax_people.plot(times, people_left, color=COLORS[2])
+    ax_people.set_xlabel("Time [s]")
+    ax_people.set_ylabel("People still on platform")
+    ax_people.set_ylim(bottom=0)
+    return fig
 
 
 def fig7_b_ber_map():
     """Each person's position (positions) coloured by BER, at two moments (e.g. 10 s and 40 s)."""
-    raise NotImplementedError("figure 7: to be written by Paolo")
+    r = np.load(RESULTS / "scenario_b.npz")
+    times = r["times_s"]
+    targets = (10.0, 40.0)
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.2), sharex=True, sharey=True)
+    scatter = None
+    platform_length, platform_width = p.PLATFORM
+    exit_low = (platform_width - p.EXIT_WIDTH) / 2
+    exit_high = (platform_width + p.EXIT_WIDTH) / 2
+
+    for ax, target in zip(axes, targets):
+        i = int(np.argmin(np.abs(times - target)))
+        positions = r["positions"][i]
+        ber = r["ber"][i]
+        valid = (r["active"][i] & np.isfinite(ber)
+                 & np.all(np.isfinite(positions), axis=1))
+        if np.any(valid):
+            scatter = ax.scatter(positions[valid, 0], positions[valid, 1], c=ber[valid],
+                                 cmap="viridis", vmin=0, vmax=0.5, s=14, linewidths=0)
+        ax.plot([platform_length, platform_length], [exit_low, exit_high],
+                color=COLORS[2], linewidth=4, solid_capstyle="butt", label="Exit")
+        ax.set_xlim(0, platform_length + 1)
+        ax.set_ylim(0, platform_width)
+        ax.set_aspect("equal", adjustable="box")
+        ax.set_xlabel("Platform length [m]")
+        ax.set_title(f"t = {times[i]:.1f} s ({int(np.sum(r['active'][i]))} people)")
+    axes[0].set_ylabel("Platform width [m]")
+    if scatter is not None:
+        fig.colorbar(scatter, ax=axes, label="BER per link")
+    fig.suptitle("Scenario B: spatial distribution of BER")
+    # Leave room for the shared colour bar; main() skips tight_layout for this figure.
+    fig.subplots_adjust(left=0.08, right=0.88, bottom=0.12, top=0.86, wspace=0.12)
+    return fig
 
 
 # ----------------------------------------------------------------
@@ -186,7 +281,8 @@ def main():
         except (NotImplementedError, FileNotFoundError) as e:
             print(f"Figure {n} skipped: {e}")
             continue
-        fig.tight_layout()
+        if n != 7:
+            fig.tight_layout()
         out = FIGURES / f"{draw.__name__}.png"
         fig.savefig(out)
         plt.close(fig)
