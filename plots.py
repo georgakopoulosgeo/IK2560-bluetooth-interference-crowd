@@ -234,7 +234,12 @@ def fig7_b_ber_map():
     r = np.load(RESULTS / "scenario_b.npz")
     times = r["times_s"]
     targets = (10.0, 40.0)
-    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.2), sharex=True, sharey=True)
+    fig = plt.figure(figsize=(10.5, 4.6))
+    grid = fig.add_gridspec(1, 3, width_ratios=(1.0, 1.0, 0.045), wspace=0.2)
+    ax_left = fig.add_subplot(grid[0, 0])
+    ax_right = fig.add_subplot(grid[0, 1], sharex=ax_left, sharey=ax_left)
+    colorbar_ax = fig.add_subplot(grid[0, 2])
+    axes = (ax_left, ax_right)
     scatter = None
     platform_length, platform_width = p.PLATFORM
     exit_low = (platform_width - p.EXIT_WIDTH) / 2
@@ -254,14 +259,17 @@ def fig7_b_ber_map():
         ax.set_xlim(0, platform_length + 1)
         ax.set_ylim(0, platform_width)
         ax.set_aspect("equal", adjustable="box")
-        ax.set_xlabel("Platform length [m]")
-        ax.set_title(f"t = {times[i]:.1f} s ({int(np.sum(r['active'][i]))} people)")
+        ax.set_xlabel("Platform length [m]", fontsize=9)
+        ax.set_title(f"t = {times[i]:.1f} s · {int(np.sum(r['active'][i]))} people",
+                     fontsize=11, pad=7)
     axes[0].set_ylabel("Platform width [m]")
     if scatter is not None:
-        fig.colorbar(scatter, ax=axes, label="BER per link")
+        fig.colorbar(scatter, cax=colorbar_ax, label="BER per link")
+    else:
+        colorbar_ax.set_visible(False)
     fig.suptitle("Scenario B: spatial distribution of BER")
-    # Leave room for the shared colour bar; main() skips tight_layout for this figure.
-    fig.subplots_adjust(left=0.08, right=0.88, bottom=0.12, top=0.86, wspace=0.12)
+    # The colour bar has its own GridSpec column; main() skips tight_layout here.
+    fig.subplots_adjust(left=0.08, right=0.96, bottom=0.14, top=0.85, wspace=0.2)
     return fig
 
 

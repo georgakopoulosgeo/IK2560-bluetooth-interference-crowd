@@ -10,6 +10,7 @@ from collections import defaultdict
 from itertools import product
 
 import numpy as np
+import params as p
 
 
 _NEIGHBOUR_OFFSETS = tuple(product((-1, 0, 1), repeat=2))
@@ -188,6 +189,7 @@ def advance_platform(
     desired_speed: float | np.ndarray = 1.34,
     max_speed_factor: float = 1.3,
     interaction_radius: float = 1.0,
+    rng: np.random.Generator | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
 
     points = _as_positions(positions)
@@ -211,6 +213,10 @@ def advance_platform(
         raise ValueError("max_speed_factor must be at least 1")
     if not np.isfinite(interaction_radius) or interaction_radius <= 0:
         raise ValueError("interaction_radius must be a positive finite number")
+    if rng is not None and not isinstance(rng, np.random.Generator):
+        raise TypeError("rng must be a numpy.random.Generator or None")
+    if rng is None:
+        rng = np.random.default_rng(0)
 
     n_people = points.shape[0]
     if n_people == 0:
@@ -264,8 +270,32 @@ def advance_platform(
 
     new_positions = points + velocity * dt
     exited = (new_positions[:, 0] >= length) & (new_positions[:, 1] >= exit_low) & (new_positions[:, 1] <= exit_high)
-    # People who hit a wall outside the exit stay on the platform and can
-    # move along it toward the opening on the next step.
-    new_positions[~exited, 0] = np.clip(new_positions[~exited, 0], 0.0, length)
-    new_positions[~exited, 1] = np.clip(new_positions[~exited, 1], 0.0, width)
+    # Keep active body centres inside the platform, then enforce the 0.4 m
+    # non-overlap distance after movement. This projection corrects any
+    # overlap caused by finite time steps while leaving exited people out.
+    active = ~exited
+    if np.any(active):
+        body_radius = p.BODY_RADIUS
+        bounds = (
+            body_radius,
+            length,
+            body_radius,
+            width - body_radius,
+        )
+        active_positions = np.array(new_positions[active], copy=True)
+        active_positions[:, 0] = np.clip(active_positions[:, 0], bounds[0], bounds[1])
+        active_positions[:, 1] = np.clip(active_positions[:, 1], bounds[2], bounds[3])
+        new_positions[active] = _push_apart(
+            active_positions,
+            min_spacing=2.0 * body_radius,
+            bounds=bounds,
+            rng=rng,
+        )
+        # A person projected onto the exit line inside the opening has crossed
+        # the platform boundary and must be removed by the caller this step.
+        exited |= (
+            (new_positions[:, 0] >= length)
+            & (new_positions[:, 1] >= exit_low)
+            & (new_positions[:, 1] <= exit_high)
+        )
     return new_positions, exited

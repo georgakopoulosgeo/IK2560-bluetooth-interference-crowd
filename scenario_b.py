@@ -70,6 +70,7 @@ def run_scenario_b(
             desired_speed=desired_speeds,
             max_speed_factor=1.3,
             interaction_radius=1.0,
+            rng=rng,
         )
 
 
