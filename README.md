@@ -18,10 +18,10 @@ crowd density, and the highest density at which 95 % of links keep BER below 10�
 ├── propagation.py     path loss + body loss → loss matrix, BER formula
 ├── simulation.py      slot simulation: 2-DH5 EDR packets, hopping, slot offsets, q → BER per link
 ├── scenario_a.py      static crowd, densities 0.05–6 persons/m², 20 seeds
-├── scenario_b.py      1000 people leave a 50 × 20 m platform through a 10 m exit
+├── scenario_b.py      moving crowd, 20 independent seeds by default
 ├── validation.py      Howitt collision check, crowded vs uncrowded (Humaid)
 ├── plots.py           the 7 figures for the report
-├── results/           saved runs (one file per experiment, all seeds inside)
+├── results/           saved runs (Scenario B stores one file per seed)
 └── figures/           the 7 figures for the report
 ```
 
@@ -48,20 +48,22 @@ pip install -r requirements.txt
 python validation.py     # check the model first
 python scenario_a.py              # density sweep, with bodies
 python scenario_a.py --no-bodies  # same sweep without body loss
-python scenario_b.py --repulsion-strength 0.5  # provisional example; tune this value
+python scenario_b.py --repulsion-strength 0.5          # 20 seeds by default
+python scenario_b.py --repulsion-strength 0.5 --runs 1 # one quick run
 python plots.py                   # all figures (python plots.py 3 4: only figures 3 and 4)
 ```
 
 ## Results and figures
 
-Each experiment writes one file. All seeds are inside it, and the seeds used are saved with it.
+Scenario A stores all seeds in one file. Scenario B writes each run as it finishes, so completed runs remain available if a later run stops; its summary records the seeds, evacuation times and completion status.
 
 | File | Written by | Used for |
 |---|---|---|
 | `results/validation.npz` | `validation.py` | figures 1, 2 |
 | `results/scenario_a.npz` | `scenario_a.py` | figures 3, 4 |
 | `results/scenario_a_nobodies.npz` | `scenario_a.py --no-bodies` | figure 3 |
-| `results/scenario_b.npz` | `scenario_b.py` | figures 5, 6, 7 |
+| `results/scenario_b_runs/seed_<seed>.npz` | `scenario_b.py` | raw data for each Scenario B seed |
+| `results/scenario_b_summary.npz` | `scenario_b.py` | seeds, completion status and evacuation times |
 
 `plots.py` has one function per figure and overwrites its file in `figures/` on every run.
 
@@ -71,6 +73,6 @@ Each experiment writes one file. All seeds are inside it, and the seeds used are
 | 2 | `fig2_body_drop.png` | drop in received power from bodies vs distance, Humaid's 16.5 dB as reference |
 | 3 | `fig3_ber_vs_density.png` | mean and 95th-percentile BER vs density, with and without bodies, 95 % CI |
 | 4 | `fig4_ber_cdf.png` | CDF of the BER per link for 4 densities |
-| 5 | `fig5_b_ber_vs_local_density.png` | scenario B BER vs local density, over the scenario A curve |
-| 6 | `fig6_b_ber_over_time.png` | BER and people remaining vs time |
-| 7 | `fig7_b_ber_map.png` | positions on the platform coloured by BER, at two moments |
+| 5 | `fig5_b_ber_vs_local_density.png` | Scenario B BER vs local density, averaged over runs, over the Scenario A curve |
+| 6 | `fig6_b_ber_over_time.png` | mean BER and people remaining vs time, averaged over runs |
+| 7 | `fig7_b_ber_map.png` | positions coloured by BER for the first Scenario B seed, at two moments |

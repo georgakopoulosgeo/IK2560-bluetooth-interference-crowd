@@ -1,4 +1,10 @@
 
+"""Dynamic crowd on a platform; runs a reproducible batch of independent seeds.
+
+Each run is saved under results/scenario_b_runs/ and the batch progress and
+evacuation outcomes are recorded in results/scenario_b_summary.npz.
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -127,7 +133,18 @@ def main() -> None:
         required=True,
         help="proximity repulsion coefficient in m/s (must be calibrated)",
     )
-    parser.add_argument("--seed", type=int, default=None, help="random seed for reproducibility")
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=p.N_SEEDS,
+        help=f"number of independent runs (default: {p.N_SEEDS})",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="base seed; run i uses base+i (default: Scenario B's separate seed sequence)",
+    )
     parser.add_argument(
         "--max-time",
         type=float,
@@ -136,15 +153,56 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    result = run_scenario_b(
-        args.repulsion_strength,
-        seed=args.seed,
-        max_time_s=args.max_time,
+    if args.runs <= 0:
+        parser.error("--runs must be a positive integer")
+
+    results_dir = Path("results")
+    runs_dir = results_dir / "scenario_b_runs"
+    runs_dir.mkdir(parents=True, exist_ok=True)
+
+    seeds: list[int] = []
+    completed_runs: list[bool] = []
+    evacuation_times: list[float] = []
+    people_remaining: list[int] = []
+    summary_path = results_dir / "scenario_b_summary.npz"
+
+    for run_index in range(args.runs):
+        if args.seed is None:
+            # Scenario A uses setting indices 0..7; Scenario B starts at 8.
+            seed = run_seed(len(p.DENSITIES), run_index)
+        else:
+            seed = args.seed + run_index
+
+        print(f"\nScenario B run {run_index + 1}/{args.runs}, seed {seed}")
+        result = run_scenario_b(
+            args.repulsion_strength,
+            seed=seed,
+            max_time_s=args.max_time,
+        )
+        output = runs_dir / f"seed_{seed}.npz"
+        np.savez_compressed(output, **result)
+
+        completed = bool(result["completed"])
+        seeds.append(seed)
+        completed_runs.append(completed)
+        evacuation_times.append(float(result["times_s"][-1]) if completed else np.nan)
+        people_remaining.append(int(np.sum(result["active"][-1])))
+        np.savez_compressed(
+            summary_path,
+            seeds=np.asarray(seeds, dtype=int),
+            completed=np.asarray(completed_runs, dtype=bool),
+            evacuation_times_s=np.asarray(evacuation_times, dtype=float),
+            people_remaining=np.asarray(people_remaining, dtype=int),
+            repulsion_strength=float(args.repulsion_strength),
+            max_time_s=float(args.max_time),
+        )
+        print(f"Saved {output}")
+        print(f"Updated {summary_path} ({len(seeds)}/{args.runs} runs saved)")
+
+    print(
+        f"\nCompleted {sum(completed_runs)}/{args.runs} runs; "
+        f"summary saved to {summary_path}"
     )
-    output = Path("results/scenario_b.npz")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(output, **result)
-    print(f"Saved {output}")
 
 
 if __name__ == "__main__":
